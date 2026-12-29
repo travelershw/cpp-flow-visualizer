@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>FlowC · C/C++ 流程图分析器</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="10" y="4.5" width="12" height="7" rx="3.5" fill="white" fill-opacity=".96"/>
+            <path d="M16 11.5v5.2m0 0-6.5 3.8m6.5-3.8 6.5 3.8" stroke="white" stroke-opacity=".86" stroke-width="2" stroke-linecap="round"/>
+            <rect x="4.5" y="20.5" width="11" height="7" rx="3.5" fill="white" fill-opacity=".86"/>
+            <rect x="18.5" y="20.5" width="9" height="7" rx="3.5" fill="white" fill-opacity=".62"/>
+          </svg>
+        </div>
+        <div class="brand-copy">
+          <div class="brand-line">
+            <span class="brand-name">FlowC</span>
+            <span class="brand-badge">C / C++</span>
+          </div>
+          <div class="brand-tagline">把代码读成流程图</div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span class="local-chip" title="语法解析、流程图与编译检查在本机完成；只有主动使用 AI 时才会调用你配置的接口">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
+          本地解析
+        </span>
+        <div class="segmented" id="lang-switch" role="tablist" aria-label="源码语言">
+          <button type="button" role="tab" data-lang="c" aria-selected="false">C</button>
+          <button type="button" role="tab" data-lang="cpp" aria-selected="true" class="is-active">C++</button>
+        </div>
+        <button class="ai-top-btn" id="ai-open-btn" type="button" title="打开 AI 助手：解释代码或分析问题" aria-pressed="false">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.9 5.8L4 10l6.1 1.2L12 17l1.9-5.8L20 10l-6.1-1.2z"/><path d="M19 15v4"/><path d="M17 17h4"/></svg>
+          <span>问 AI</span>
+        </button>
+        <div class="compiler-chip is-loading" id="compiler-chip" title="正在检测本机编译器">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="compiler-text">检测编译器…</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="workspace" id="workspace">
+      <section class="panel source-panel" id="source-panel" aria-label="源代码与诊断">
+        <div class="pane-header">
+          <div class="pane-heading">
+            <span class="pane-kicker">SOURCE</span>
+            <h1 class="pane-title">源代码</h1>
+            <span class="file-pill" id="file-pill">scores.cpp</span>
+          </div>
+          <div class="pane-tools">
+            <select class="select" id="sample-select" aria-label="载入示例代码"></select>
+            <button class="btn btn-ghost btn-sm" id="open-btn" type="button" title="打开本地 C/C++ 文件">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
+              打开文件
+            </button>
+            <button class="btn btn-ghost btn-icon btn-sm" id="clear-btn" type="button" title="清空编辑器" aria-label="清空编辑器">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+            </button>
+            <input id="file-input" type="file" accept=".c,.h,.cc,.cpp,.cxx,.hpp,.hh,.hxx,.inl" hidden>
+          </div>
+        </div>
+
+        <div class="editor-wrap" id="editor-wrap"></div>
+
+        <div class="splitter splitter-row" id="splitter-editor" role="separator" aria-orientation="horizontal" aria-label="调整代码区与问题/AI 面板高度" tabindex="0" title="拖动调整代码区与问题/AI 面板高度；方向键微调；双击恢复默认">
+          <span class="splitter-grip" aria-hidden="true"></span>
+        </div>
+
+        <section class="diagnostics-panel" id="bottom-panel" aria-label="问题诊断与 AI 助手">
+          <div class="diag-head">
+            <div class="diag-title-group">
+              <div class="panel-tabs" role="tablist" aria-label="辅助面板">
+                <button type="button" class="panel-tab is-active" id="tab-issues" role="tab" aria-selected="true" aria-controls="issues-view">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+                  <span>问题</span>
+                  <span class="tab-count" id="issue-total">0</span>
+                </button>
+                <button type="button" class="panel-tab" id="tab-ai" role="tab" aria-selected="false" aria-controls="ai-view">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.9 5.8L4 10l6.1 1.2L12 17l1.9-5.8L20 10l-6.1-1.2z"/><path d="M19 15v4"/><path d="M17 17h4"/></svg>
+                  <span>AI 助手</span>
+                </button>
+              </div>
+              <span class="diag-check-status" id="check-status" aria-live="polite"></span>
+            </div>
+            <div class="diag-tools" id="issue-tools">
+              <label class="switch" id="deep-label" title="使用本机编译器做完整语法与语义检查">
+                <input type="checkbox" id="deep-toggle" role="switch" aria-label="启用编译检查">
+                <span class="switch-track" aria-hidden="true"></span>
+                <span class="switch-text">编译检查</span>
+              </label>
+              <button class="btn btn-ghost btn-icon btn-sm" id="recheck-btn" type="button" title="重新检查 (Ctrl+Enter)" aria-label="重新检查">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+              </button>
+            </div>
+            <div class="ai-tools" id="ai-tools" hidden>
+              <button class="ai-model-chip" id="ai-model-chip" type="button" title="AI 服务与模型设置">
+                <span class="ai-model-dot" aria-hidden="true"></span>
+                <span id="ai-model-name">未配置</span>
+              </button>
+              <button class="btn btn-ghost btn-icon btn-sm" id="ai-clear-btn" type="button" title="清空 AI 对话" aria-label="清空 AI 对话">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="issues-view" id="issues-view" role="tabpanel" aria-labelledby="tab-issues">
+            <div class="diag-filters" id="diag-filters" role="group" aria-label="按严重程度筛选"></div>
+            <div class="diag-list" id="diag-list"></div>
+          </div>
+          <div class="ai-view" id="ai-view" role="tabpanel" aria-labelledby="tab-ai" hidden>
+            <div class="ai-context" id="ai-context-bar"></div>
+            <div class="ai-messages" id="ai-messages" aria-live="polite"></div>
+            <div class="ai-composer">
+              <textarea id="ai-input" rows="1" placeholder="问问 AI，例如：这段代码为什么报错？" aria-label="向 AI 提问"></textarea>
+              <button type="button" class="ai-send" id="ai-send-btn" title="发送 (Enter)" aria-label="发送">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+              </button>
+              <button type="button" class="ai-send ai-stop" id="ai-stop-btn" title="停止生成" aria-label="停止生成" hidden>
+                <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>
+              </button>
+            </div>
+            <div class="ai-composer-hint">
+              <span>Enter 发送 · Shift+Enter 换行</span>
+              <span>内容会发送给你配置的 AI 接口</span>
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <div class="splitter splitter-col workspace-splitter" id="splitter-workspace" role="separator" aria-orientation="vertical" aria-label="调整源代码与流程图宽度" aria-valuemin="25" aria-valuemax="75" aria-valuenow="45" tabindex="0" title="拖动调整左右窗口宽度；方向键微调；双击恢复默认">
+        <span class="splitter-grip" aria-hidden="true"></span>
+      </div>
+
+      <section class="panel diagram-panel" aria-label="流程图">
+        <div class="pane-header">
+          <div class="pane-heading">
+            <span class="pane-kicker">FLOWCHART</span>
+            <h1 class="pane-title">流程图</h1>
+            <span class="fn-heading" id="fn-heading" hidden></span>
+          </div>
+          <div class="pane-tools">
+            <div class="zoom-group" role="group" aria-label="缩放">
+              <button class="btn btn-ghost btn-icon btn-sm" id="zoom-out" type="button" title="缩小" aria-label="缩小">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>
+              </button>
+              <button class="zoom-value" id="zoom-fit" type="button" title="适应窗口">100%</button>
+              <button class="btn btn-ghost btn-icon btn-sm" id="zoom-in" type="button" title="放大" aria-label="放大">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+              </button>
+            </div>
+            <button class="btn btn-ghost btn-icon btn-sm" id="fit-btn" type="button" title="适应窗口" aria-label="适应窗口">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+            </button>
+            <span class="tool-divider" aria-hidden="true"></span>
+            <button class="btn btn-ghost btn-sm" id="export-svg" type="button" title="导出 SVG 矢量图">SVG</button>
+            <button class="btn btn-primary btn-sm" id="export-png" type="button" title="导出 2x 高清 PNG">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+              PNG
+            </button>
+          </div>
+        </div>
+
+        <div class="diagram-body" id="diagram-body">
+          <aside class="function-sidebar" id="function-sidebar" aria-label="函数列表">
+            <div class="sidebar-head">
+              <span class="sidebar-title">函数</span>
+              <span class="count-badge" id="function-count">0</span>
+            </div>
+            <div class="function-list" id="function-list"></div>
+            <div class="sidebar-tip">
+              <span class="tip-icon" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+              </span>
+              <p>点击函数切换视图；<br>点击图中节点定位到源码。</p>
+            </div>
+          </aside>
+
+          <div class="splitter splitter-col sidebar-splitter" id="splitter-sidebar" role="separator" aria-orientation="vertical" aria-label="调整函数列表与画布宽度" tabindex="0" title="拖动调整函数列表与画布宽度；方向键微调；双击恢复默认">
+            <span class="splitter-grip" aria-hidden="true"></span>
+          </div>
+
+          <div class="canvas-column">
+            <div class="canvas-viewport" id="canvas-viewport">
+              <svg id="flowchart" class="flowchart-svg" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet" aria-label="流程图画布"></svg>
+                  <div class="canvas-empty" id="canvas-empty"></div>
+                  <div class="canvas-notice" id="canvas-notice" hidden></div>
+                  <div class="annotation-bar" id="ai-annotation-bar" hidden>
+                    <button type="button" class="annotation-toggle" id="ai-annotation-toggle" title="隐藏流程图上的 AI 批注" aria-pressed="true">
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.9 5.8L4 10l6.1 1.2L12 17l1.9-5.8L20 10l-6.1-1.2z"/></svg>
+                      <span>AI 批注</span>
+                      <span class="annotation-count" id="ai-annotation-count">0</span>
+                    </button>
+                    <button type="button" class="annotation-clear" id="ai-annotation-clear" title="清除当前函数的 AI 批注" aria-label="清除当前函数的 AI 批注">
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                    </button>
+                  </div>
+                  <div class="legend" id="legend" aria-hidden="true">
+                <span class="legend-item"><i class="lg-shape lg-start"></i>起止</span>
+                <span class="legend-item"><i class="lg-shape lg-proc"></i>处理</span>
+                <span class="legend-item"><i class="lg-shape lg-dec"></i>判断</span>
+                <span class="legend-item"><i class="lg-shape lg-loop"></i>循环</span>
+                <span class="legend-item"><i class="lg-shape lg-jump"></i>跳转</span>
+              </div>
+            </div>
+            <div class="canvas-footer">
+              <span class="graph-meta" id="graph-meta">选择左侧函数查看流程图</span>
+              <span class="canvas-hint">拖拽平移 · 滚轮缩放 · 双击适应</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="ai-settings-modal" hidden>
+    <div class="ai-modal" role="dialog" aria-modal="true" aria-labelledby="ai-settings-title">
+      <div class="ai-modal-head">
+        <div class="ai-modal-title">
+          <span class="ai-modal-icon" aria-hidden="true">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8L4 10l6.1 1.2L12 17l1.9-5.8L20 10l-6.1-1.2z"/><path d="M19 15v4"/><path d="M17 17h4"/></svg>
+          </span>
+          <div>
+            <h2 id="ai-settings-title">AI API 设置</h2>
+            <p>OpenAI 兼容的 Chat Completions 接口</p>
+          </div>
+        </div>
+        <button class="btn btn-ghost btn-icon btn-sm" id="ai-settings-close" type="button" title="关闭设置" aria-label="关闭设置">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <div class="ai-modal-body">
+        <label class="ai-field">
+          <span class="ai-field-label">服务商</span>
+          <select id="ai-provider" class="ai-input ai-select">
+            <option value="deepseek">DeepSeek</option>
+            <option value="openai">OpenAI</option>
+            <option value="custom">自定义 / 本地（OpenAI 兼容）</option>
+          </select>
+        </label>
+        <label class="ai-field">
+          <span class="ai-field-label">API Base URL</span>
+          <input id="ai-base-url" class="ai-input" type="url" placeholder="https://api.deepseek.com" autocomplete="off" spellcheck="false">
+        </label>
+        <label class="ai-field">
+          <span class="ai-field-label">API Key</span>
+          <div class="ai-key-row">
+            <input id="ai-api-key" class="ai-input" type="password" placeholder="sk-..." autocomplete="off" spellcheck="false">
+            <button type="button" class="ai-key-toggle" id="ai-key-toggle" aria-label="显示 API Key">显示</button>
+          </div>
+        </label>
+        <label class="ai-field">
+          <span class="ai-field-label">模型</span>
+          <input id="ai-model" class="ai-input" type="text" list="ai-model-list" placeholder="deepseek-chat" autocomplete="off" spellcheck="false">
+          <datalist id="ai-model-list"></datalist>
+        </label>
+        <div class="ai-settings-error" id="ai-settings-error" hidden></div>
+        <div class="ai-env-hint" id="ai-env-hint" hidden></div>
+        <p class="ai-modal-note">接口需兼容 OpenAI 的 <code>/chat/completions</code> 协议。Base URL 填到 <code>/v1</code> 这一层或填写完整接口地址均可。配置和 API Key 只保存在本机浏览器；提问时源码、诊断与对话会发送到该接口。</p>
+      </div>
+      <div class="ai-modal-foot">
+        <button class="btn btn-ghost" id="ai-settings-cancel" type="button">取消</button>
+        <button class="btn btn-primary" id="ai-settings-save" type="button">保存设置</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

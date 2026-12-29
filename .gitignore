@@ -1,0 +1,9 @@
+node_modules/
+.cache/
+.test-vendor/
+.tmp-*
+.chrome-profile*/
+screenshots/
+exports/
+tmp-files/
+dist/
